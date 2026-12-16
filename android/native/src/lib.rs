@@ -34,7 +34,35 @@ fn update(ui:&Mobile,b:&Bridge,last:&mut u64){
     let bridge=match Bridge::new(&app){Ok(v)=>Rc::new(v),Err(e)=>{eprintln!("JNI: {e}");return}};
     if let Err(e)=slint::android::init(app){eprintln!("Slint: {e}");return}
     let ui=match Mobile::new(){Ok(v)=>v,Err(e)=>{eprintln!("UI: {e}");return}};
-    let weak=ui.as_weak();let b=bridge.clone();ui.on_action(move|cmd,arg|{if let Some(ui)=weak.upgrade(){let cmd=cmd.as_str();let value=if cmd=="start"{match source::validate_url(ui.get_link().as_str()){Ok(url)=>serde_json::json!({"url":url,"audio":ui.get_kind()==1,"height":[0,1080,720,480,360][ui.get_quality().clamp(0,4) as usize]}).to_string(),Err(e)=>{ui.set_status(e.into());return}}}else{arg.to_string()};if let Err(e)=b.call(cmd,&value){ui.set_status(e.into());}}});
+    let weak = ui.as_weak();
+    let b = bridge.clone();
+    ui.on_action(move |cmd, arg| {
+        if let Some(ui) = weak.upgrade() {
+            let cmd = cmd.as_str();
+            let value = if cmd == "start" {
+                let url = match source::validate_url(ui.get_link().as_str()) {
+                    Ok(url) => url,
+                    Err(e) => {
+                        ui.set_status(e.into());
+                        return;
+                    }
+                };
+                let resolutions = [0, 1080, 720, 480, 360];
+                let height = resolutions[ui.get_quality().clamp(0, 4) as usize];
+                let audio = ui.get_kind() == 1;
+                serde_json::json!({
+                    "url": url,
+                    "audio": audio,
+                    "height": height
+                }).to_string()
+            } else {
+                arg.to_string()
+            };
+            if let Err(e) = b.call(cmd, &value) {
+                ui.set_status(e.into());
+            }
+        }
+    });
     let revision=Rc::new(RefCell::new(u64::MAX));let weak=ui.as_weak();let b=bridge.clone();let timer=Timer::default();timer.start(TimerMode::Repeated,Duration::from_millis(350),move||{if let Some(ui)=weak.upgrade(){update(&ui,&b,&mut revision.borrow_mut());}});
     let _=ui.run();timer.stop();
 }
