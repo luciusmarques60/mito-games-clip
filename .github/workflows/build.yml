@@ -32,7 +32,7 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
       - name: Compilar e testar Rust
@@ -56,7 +56,7 @@ jobs:
           powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Package-Online.ps1 -UseExistingExe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-ChildItem release | Select-Object Name, Length
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: MitoGamesClip-Windows-x64
           path: |
@@ -73,7 +73,7 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
       - name: Preparar Linux
@@ -84,7 +84,7 @@ jobs:
         run: bash linux/build.sh --appimage
       - name: Conferir hashes
         run: cd release && sha256sum -c linux.sha256
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: MitoGamesClip-Linux-x64
           path: |
@@ -101,10 +101,10 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 100
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - name: Testar adaptador Android
@@ -135,7 +135,7 @@ jobs:
           bash android/build.sh
       - name: Conferir hash
         run: cd release && sha256sum -c android.sha256
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: MitoGamesClip-Android-arm64
           path: |
@@ -161,7 +161,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           pattern: MitoGamesClip-*
           path: packages
