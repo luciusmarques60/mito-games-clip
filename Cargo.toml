@@ -1,0 +1,30 @@
+[package]
+name = "mito-games-clip"
+version = "5.0.0"
+edition = "2021"
+description = "Mito Games Clip Universal Edition - Rust + Slint"
+
+[dependencies]
+slint = { version = "=1.19.1", default-features = false, features = ["std", "backend-winit", "renderer-software", "compat-1-2", "accessibility"] }
+url = "2.5"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+
+[target.'cfg(windows)'.dependencies]
+rfd = { version = "=0.15.3", default-features = false }
+[target.'cfg(not(windows))'.dependencies]
+rfd = { version = "=0.15.3", default-features = false, features = ["xdg-portal", "async-std"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+
+[build-dependencies]
+slint-build = "=1.19.1"
+embed-resource = "=3.0.12"
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 1
+strip = true

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Mito Games Clip
+Comment=Gerenciador de mídia
+Exec=mito-games-clip
+Icon=mito-games-clip
+Type=Application
+Categories=AudioVideo;Video;Audio;
+Terminal=false

@@ -1,0 +1,3 @@
+# Mito Games Clip 5.0 — Universal Edition
+
+Abra MitoGamesClip.exe. Se o motor estiver incompleto, use Preferências > Instalar componentes; a edição online usa WinGet e internet para instalar yt-dlp, FFmpeg e Deno. A edição offline já inclui as ferramentas. Não é necessário instalar Rust. Clique direito nas mídias para tela cheia, prévia, abrir pasta ou remover da biblioteca sem apagar arquivos. Ajuste o tema, cores, animações, volume, atalhos e sons em Preferências. O visualizador em tela cheia usa FFplay em janela própria (Esc/Q sai). Use somente conteúdo autorizado; fontes com DRM não são suportadas. Slint: https://slint.dev/ . Consulte as licenças dos componentes externos antes de redistribuir.

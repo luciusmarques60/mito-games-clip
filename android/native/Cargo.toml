@@ -1,0 +1,19 @@
+[package]
+name = "mito-clip-mobile"
+version = "5.0.0"
+edition = "2021"
+[lib]
+name = "mitoclip"
+crate-type = ["cdylib"]
+[dependencies]
+slint = { version = "=1.19.1", default-features = false, features = ["std", "backend-android-activity-06", "renderer-software", "compat-1-2"] }
+jni = "0.21"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+url = "2.5"
+[build-dependencies]
+slint-build = "=1.19.1"
+[profile.release]
+opt-level = "s"
+lto = "thin"
+strip = true

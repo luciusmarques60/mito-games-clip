@@ -1,0 +1,24 @@
+plugins { id 'com.android.application'; id 'com.chaquo.python' }
+android {
+    namespace 'br.mitogames.clip'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'br.mitogames.clip'
+        minSdk 29
+        targetSdk 35
+        versionCode 500
+        versionName '5.0.0'
+        ndk { abiFilters 'arm64-v8a' }
+    }
+    signingConfigs {
+        distribution {
+            storeFile file(System.getenv('MITO_KEYSTORE') ?: "${System.properties['user.home']}/.mito-clip/signing.p12")
+            storePassword System.getenv('MITO_STOREPASS') ?: ''
+            keyAlias 'mitoclip'
+            keyPassword System.getenv('MITO_STOREPASS') ?: ''
+        }
+    }
+    buildTypes { release { minifyEnabled false; signingConfig signingConfigs.distribution } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+chaquopy { defaultConfig { version = '3.13'; buildPython (System.getenv('MITO_BUILD_PYTHON') ?: 'python3.13'); pip { install 'yt-dlp'; install 'certifi' } } }

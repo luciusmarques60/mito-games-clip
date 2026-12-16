@@ -1,0 +1,272 @@
+import { LineEdit, ComboBox, Slider, CheckBox, ScrollView, Palette, AboutSlint } from "std-widgets.slint";
+
+export struct MediaRow { path: string, title: string, detail: string, audio: bool, preview: image }
+
+component Action inherits Rectangle {
+    in property <string> label;
+    in property <color> ink: #f5f1eb;
+    in property <color> base: #35312e;
+    in property <color> highlight: #f58a34;
+    in property <bool> active: false;
+    in property <bool> available: true;
+    in property <duration> motion: 140ms;
+    callback clicked();
+    min-height: 39px; preferred-width: 120px; border-radius: 8px;
+    background: !available ? #77777733 : active ? highlight : area.has-hover ? base.brighter(0.22) : base;
+    border-width: 1px; border-color: active ? highlight : area.has-hover ? highlight : #80808030;
+    animate background, border-color { duration: root.motion; easing: ease-out; }
+    Text { text: root.label; color: !root.available ? #888888 : root.active ? #17100b : root.ink; horizontal-alignment: center; vertical-alignment: center; font-size: 13px; font-weight: 600; }
+    area := TouchArea { enabled: root.available; clicked => { root.clicked(); } }
+}
+component SectionLabel inherits Text { color: #b6a69a; font-size: 12px; font-weight: 600; }
+
+export component Studio inherits Window {
+    title: "Mito Games Clip 5.0  /  Universal Edition";
+    icon: @image-url("icon.png");
+    preferred-width: 1160px; preferred-height: 790px; min-width: 900px; min-height: 650px;
+    default-font-family: "Segoe UI"; default-font-size: 14px;
+    in-out property <bool> dark: true;
+    in-out property <color> accent: #ff922f;
+    in-out property <int> motion-level: 65;
+    property <duration> motion: root.motion-level * 3ms;
+    property <color> fg: dark ? #f5f0ea : #26211d;
+    property <color> muted: dark ? #b0a79f : #655b53;
+    property <color> panel: dark ? #24211f : #fffcf8;
+    property <color> control: dark ? #35312e : #e9e1d9;
+    background: dark ? #161514 : #f1ebe5;
+    changed dark => { Palette.color-scheme = root.dark ? ColorScheme.dark : ColorScheme.light; }
+    init => { Palette.color-scheme = root.dark ? ColorScheme.dark : ColorScheme.light; }
+    in-out property <int> page: 0;
+    in-out property <bool> welcome: true;
+    in-out property <float> welcome-progress: 0;
+    in-out property <string> link;
+    in-out property <string> folder;
+    in-out property <string> source-label: "Cole um link HTTP ou HTTPS";
+    in-out property <int> kind: 0;
+    in-out property <int> video-format: 0;
+    in-out property <int> audio-format: 0;
+    in-out property <int> video-quality: 0;
+    in-out property <int> audio-quality: 0;
+    in-out property <bool> busy: false;
+    in-out property <float> progress: 0;
+    in-out property <string> status: "Pronto para começar";
+    in-out property <string> detail: "Nenhuma atividade em andamento";
+    in-out property <string> diagnostics;
+    in-out property <string> tools-status;
+    in-out property <bool> ready;
+    in-out property <[MediaRow]> media;
+    in-out property <string> query;
+    in-out property <string> library-info;
+    in-out property <string> playing;
+    in-out property <float> player-progress;
+    in-out property <int> volume: 80;
+    in-out property <int> theme-mode: 0;
+    in-out property <int> accent-index: 0;
+    in-out property <bool> sounds: false;
+    in-out property <string> key-download: "d";
+    in-out property <string> key-library: "l";
+    in-out property <string> key-import: "i";
+    in-out property <string> key-stop: "s";
+    callback action(string, string);
+    callback shortcut(string, bool) -> bool;
+    forward-focus: keyboard;
+    keyboard := FocusScope {
+        capture-key-pressed(event) => {
+            if (root.shortcut(event.text, event.modifiers.control)) { return accept; }
+            return reject;
+        }
+        VerticalLayout {
+            spacing: 0;
+            Rectangle {
+                height: 76px;
+                background: @linear-gradient(100deg, #1c1a19, #39302a 70%, #1d1a18);
+                HorizontalLayout { padding: 18px; spacing: 12px;
+                    Image { source: @image-url("icon.png"); width: 40px; height: 40px; image-fit: contain; }
+                    VerticalLayout { spacing: 1px;
+                        Text { text: "mito games clip."; color: #fff6ea; font-size: 25px; font-weight: 800; }
+                        Text { text: "UNIVERSAL EDITION  /  05"; color: root.accent; font-size: 11px; font-weight: 700; }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                    Text { text: root.ready ? "●  MOTOR DISPONÍVEL" : "○  CONFIGURAR MOTOR"; color: root.ready ? #95d1ac : #ffc078; vertical-alignment: center; font-size: 12px; }
+                    Action { label: "Configurar"; ink: #fff5ed; base: #463b32; highlight: root.accent; motion: root.motion; clicked => { root.action("settings", ""); } }
+                }
+            }
+            Rectangle { height: 2px; background: root.accent; }
+            HorizontalLayout {
+                spacing: 0;
+                Rectangle {
+                    width: 202px; background: root.dark ? #1c1a19 : #e5dcd3;
+                    VerticalLayout { padding: 15px; spacing: 11px;
+                        Text { text: "ESPAÇO DE TRABALHO"; color: root.muted; font-size: 11px; font-weight: 700; }
+                        Action { label: "↓    Downloads"; active: root.page == 0; base: root.control; ink: root.fg; highlight: root.accent; motion: root.motion; clicked => { root.action("downloads", ""); } }
+                        Action { label: "▤    Biblioteca"; active: root.page == 1; base: root.control; ink: root.fg; highlight: root.accent; motion: root.motion; clicked => { root.action("library", ""); } }
+                        Action { label: "⚙    Preferências"; active: root.page == 2; base: root.control; ink: root.fg; highlight: root.accent; motion: root.motion; clicked => { root.action("settings", ""); } }
+                        Rectangle { height: 1px; background: #88888844; }
+                        Text { text: "MÍDIA SEM FRONTEIRAS"; color: root.muted; font-size: 11px; }
+                        Text { text: "YouTube · TikTok · X\nVimeo · Instagram\nLinks diretos · HLS/DASH"; color: root.muted; font-size: 13px; wrap: word-wrap; }
+                        Rectangle { vertical-stretch: 1; }
+                        AboutSlint { }
+                        Text { text: "RUST  ×  SLINT"; color: root.accent; font-weight: 700; font-size: 12px; }
+                        Text { text: "05 / Universal Edition"; color: root.muted; font-size: 12px; }
+                    }
+                }
+                Rectangle {
+                    horizontal-stretch: 1;
+                    if root.page == 0 : ScrollView {
+                        VerticalLayout { padding: 24px; spacing: 15px;
+                            Text { text: "01  /  CAPTURE"; color: root.accent; font-size: 12px; font-weight: 700; }
+                            Text { text: "Sua mídia, do seu jeito."; color: root.fg; font-size: 30px; font-weight: 700; }
+                            Rectangle { background: root.panel; border-radius: 14px; border-width: 1px; border-color: #88888833;
+                                VerticalLayout { padding: 20px; spacing: 13px;
+                                    Text { text: "Origem do download"; color: root.fg; font-size: 17px; font-weight: 600; }
+                                    LineEdit { text <=> root.link; placeholder-text: "https://..."; edited => { root.action("identify", ""); } accepted => { root.action("start", ""); } }
+                                    Text { text: root.source-label; color: root.muted; font-size: 12px; }
+                                    HorizontalLayout { spacing: 8px;
+                                        Action { label: "VÍDEO"; active: root.kind == 0; base: root.control; ink: root.fg; highlight: root.accent; motion: root.motion; clicked => { root.kind = 0; } }
+                                        Action { label: "ÁUDIO"; active: root.kind == 1; base: root.control; ink: root.fg; highlight: root.accent; motion: root.motion; clicked => { root.kind = 1; } }
+                                    }
+                                    HorizontalLayout { spacing: 12px;
+                                        VerticalLayout { spacing: 5px;
+                                            Text { text: "Formato"; color: root.muted; }
+                                            if root.kind == 0 : ComboBox { model: ["MP4", "MKV", "WebM", "MOV", "AVI", "FLV"]; current-index <=> root.video-format; }
+                                            if root.kind == 1 : ComboBox { model: ["MP3", "M4A", "AAC", "WAV", "FLAC", "Opus", "OGG", "ALAC"]; current-index <=> root.audio-format; }
+                                        }
+                                        VerticalLayout { spacing: 5px;
+                                            Text { text: "Qualidade"; color: root.muted; }
+                                            if root.kind == 0 : ComboBox { model: ["Melhor disponível", "2160p / 4K", "1440p", "1080p", "720p", "480p", "360p", "240p"]; current-index <=> root.video-quality; }
+                                            if root.kind == 1 : ComboBox { model: ["Melhor disponível", "320 kbps", "192 kbps", "128 kbps", "96 kbps"]; current-index <=> root.audio-quality; }
+                                        }
+                                    }
+                                    Text { text: "Pasta de destino"; color: root.muted; }
+                                    HorizontalLayout { spacing: 8px;
+                                        LineEdit { text <=> root.folder; }
+                                        Action { label: "Procurar..."; base: root.control; ink: root.fg; highlight: root.accent; motion: root.motion; clicked => { root.action("folder", ""); } }
+                                    }
+                                    HorizontalLayout { spacing: 8px;
+                                        Action { label: "↓  INICIAR DOWNLOAD"; active: true; available: !root.busy; highlight: root.accent; motion: root.motion; horizontal-stretch: 1; clicked => { root.action("start", ""); } }
+                                        Action { label: "Cancelar"; available: root.busy; base: root.control; ink: root.fg; highlight: root.accent; motion: root.motion; clicked => { root.action("cancel", ""); } }
+                                    }
+                                }
+                            }
+                            Rectangle { background: root.panel; border-radius: 12px;
+                                VerticalLayout { padding: 18px; spacing: 8px;
+                                    Text { text: root.status; color: root.fg; font-weight: 700; font-size: 16px; wrap: word-wrap; }
+                                    Rectangle { height: 8px; background: root.control; border-radius: 4px; clip: true;
+                                        Rectangle { x: 0; width: parent.width * root.progress; height: parent.height; border-radius: 4px; background: root.accent; animate width { duration: root.motion; easing: ease-out; } }
+                                    }
+                                    Text { text: root.detail; color: root.muted; wrap: word-wrap; }
+                                    Text { text: root.diagnostics; color: root.muted; font-size: 11px; wrap: word-wrap; }
+                                }
+                            }
+                            Text { text: "Somente conteúdo autorizado. Disponibilidade depende da fonte e do motor."; color: root.muted; font-size: 12px; wrap: word-wrap; }
+                        }
+                    }
+                    if root.page == 1 : VerticalLayout { padding: 22px; spacing: 12px;
+                        Text { text: "02  /  COLLECTION"; color: root.accent; font-size: 12px; font-weight: 700; }
+                        Text { text: "Biblioteca de mídia"; color: root.fg; font-size: 30px; font-weight: 700; }
+                        HorizontalLayout { spacing: 8px;
+                            LineEdit { text <=> root.query; placeholder-text: "Pesquisar por nome..."; edited => { root.action("search", ""); } }
+                            Action { label: "+ Importar"; base: root.control; ink: root.fg; highlight: root.accent; motion: root.motion; clicked => { root.action("import", ""); } }
+                        }
+                        HorizontalLayout { spacing: 8px;
+                            Text { text: root.library-info; color: root.muted; vertical-alignment: center; horizontal-stretch: 1; }
+                            Action { label: "Anterior"; base: root.control; ink: root.fg; highlight: root.accent; motion: root.motion; clicked => { root.action("prev", ""); } }
+                            Action { label: "Próxima"; base: root.control; ink: root.fg; highlight: root.accent; motion: root.motion; clicked => { root.action("next", ""); } }
+                        }
+                        ScrollView {
+                            VerticalLayout { spacing: 8px;
+                                for row in root.media : Rectangle { height: 103px; border-radius: 10px; background: root.panel; border-width: 1px; border-color: #88888833;
+                                    ContextMenuArea {
+                                        Menu {
+                                            MenuItem { title: "Reproduzir em tela cheia"; activated => { root.action("fullscreen", row.path); } }
+                                            MenuItem { title: "Ouvir prévia (30 s)"; enabled: row.audio; activated => { root.action("preview", row.path); } }
+                                            MenuItem { title: "Abrir com aplicativo padrão"; activated => { root.action("open", row.path); } }
+                                            MenuItem { title: "Abrir pasta"; activated => { root.action("reveal", row.path); } }
+                                            MenuSeparator {}
+                                            MenuItem { title: "Remover da biblioteca (preservar arquivo)"; activated => { root.action("remove", row.path); } }
+                                        }
+                                        HorizontalLayout { padding: 8px; spacing: 12px;
+                                            Rectangle { width: 148px; border-radius: 7px; background: #181716; clip: true;
+                                                Image { source: row.preview; image-fit: contain; }
+                                            }
+                                            VerticalLayout { spacing: 3px;
+                                                Text { text: row.audio ? "ÁUDIO" : "VÍDEO"; color: root.accent; font-size: 11px; font-weight: 700; }
+                                                Text { text: row.title; color: root.fg; font-weight: 600; overflow: elide; horizontal-stretch: 1; }
+                                                Text { text: row.detail; color: root.muted; font-size: 11px; overflow: elide; }
+                                            }
+                                            Action { label: row.audio ? "▶ Prévia" : "▶ Tela cheia"; base: root.control; ink: root.fg; highlight: root.accent; motion: root.motion; clicked => { root.action(row.audio ? "preview" : "fullscreen", row.path); } }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Rectangle { height: 78px; background: root.panel; border-radius: 10px;
+                            VerticalLayout { padding: 9px; spacing: 5px;
+                                HorizontalLayout { spacing: 8px;
+                                    Text { text: root.playing == "" ? "Nenhuma mídia em reprodução" : root.playing; color: root.fg; overflow: elide; horizontal-stretch: 1; vertical-alignment: center; }
+                                    Action { label: "■ Parar"; base: root.control; ink: root.fg; highlight: root.accent; motion: root.motion; clicked => { root.action("stop", ""); } }
+                                }
+                                Rectangle { height: 5px; background: root.control; border-radius: 2px; Rectangle { x: 0; width: parent.width * root.player-progress; height: parent.height; background: root.accent; border-radius: 2px; } }
+                            }
+                        }
+                        Text { text: root.status; color: root.muted; font-size: 12px; overflow: elide; }
+                    }
+                    if root.page == 2 : ScrollView {
+                        VerticalLayout { padding: 24px; spacing: 12px;
+                            Text { text: "03  /  PERSONALIZE"; color: root.accent; font-size: 12px; font-weight: 700; }
+                            Text { text: "Seu estúdio"; color: root.fg; font-size: 30px; font-weight: 700; }
+                            Text { text: "Aparência"; color: root.fg; font-size: 18px; font-weight: 600; }
+                            ComboBox { model: ["Automático (18h–6h)", "Escuro / Zune", "Claro"]; current-index <=> root.theme-mode; selected => { root.action("theme", ""); } }
+                            Text { text: "Cor de destaque"; color: root.muted; }
+                            HorizontalLayout { spacing: 8px;
+                                for c[i] in [#ff922f, #50d1ce, #ba9cff, #f16c83, #94d46d, #65a6ff] : Rectangle { height: 36px; border-radius: 8px; background: c; border-width: root.accent-index == i ? 3px : 0px; border-color: root.fg; TouchArea { clicked => { root.accent-index = i; root.action("theme", ""); } } }
+                            }
+                            Text { text: "Intensidade das animações: " + root.motion-level + "%"; color: root.muted; }
+                            Slider { minimum: 0; maximum: 100; value: root.motion-level; changed(v) => { root.motion-level = round(v); } }
+                            CheckBox { text: "Efeitos sonoros da interface"; checked <=> root.sounds; }
+                            Text { text: "Volume da próxima reprodução: " + root.volume + "%"; color: root.muted; }
+                            Slider { minimum: 0; maximum: 100; value: root.volume; changed(v) => { root.volume = round(v); } }
+                            Text { text: "Atalhos personalizados  /  Ctrl + letra"; color: root.fg; font-size: 18px; font-weight: 600; }
+                            HorizontalLayout { spacing: 10px;
+                                VerticalLayout { Text { text: "Baixar"; color: root.muted; } LineEdit { text <=> root.key-download; } }
+                                VerticalLayout { Text { text: "Biblioteca"; color: root.muted; } LineEdit { text <=> root.key-library; } }
+                                VerticalLayout { Text { text: "Importar"; color: root.muted; } LineEdit { text <=> root.key-import; } }
+                                VerticalLayout { Text { text: "Parar mídia"; color: root.muted; } LineEdit { text <=> root.key-stop; } }
+                            }
+                            Action { label: "Salvar preferências"; active: true; highlight: root.accent; motion: root.motion; clicked => { root.action("save-settings", ""); } }
+                            Rectangle { height: 1px; background: #88888844; }
+                            Text { text: "Motor e diagnóstico"; color: root.fg; font-size: 18px; font-weight: 600; }
+                            Text { text: root.tools-status; color: root.muted; wrap: word-wrap; }
+                            HorizontalLayout { spacing: 8px;
+                                Action { label: "Instalar componentes"; base: root.control; ink: root.fg; highlight: root.accent; motion: root.motion; clicked => { root.action("install-tools", ""); } }
+                                Action { label: "Atualizar motor"; base: root.control; ink: root.fg; highlight: root.accent; motion: root.motion; clicked => { root.action("update-tools", ""); } }
+                                Action { label: "Detectar"; base: root.control; ink: root.fg; highlight: root.accent; motion: root.motion; clicked => { root.action("detect", ""); } }
+                            }
+                            Action { label: "Mostrar boas-vindas"; base: root.control; ink: root.fg; highlight: root.accent; motion: root.motion; clicked => { root.action("welcome", ""); } }
+                            Text { text: root.status; color: root.muted; wrap: word-wrap; }
+                        }
+                    }
+                }
+            }
+            Rectangle { height: 32px; background: root.dark ? #201d1b : #e5dcd3;
+                Text { x: 16px; text: "MITO GAMES CLIP  /  5.0    •    UNIVERSAL EDITION    •    " + (root.ready ? "MOTOR PRONTO" : "MOTOR INCOMPLETO"); color: root.muted; font-size: 11px; vertical-alignment: center; }
+            }
+        }
+        if root.welcome : Rectangle {
+            background: #101010ee;
+            TouchArea { }
+            Rectangle { width: min(620px, parent.width - 44px); height: 370px; x: (parent.width - self.width)/2; y: (parent.height - self.height)/2 + (1 - root.welcome-progress) * 20px;
+                opacity: root.welcome-progress; animate opacity, y { duration: root.motion; easing: ease-out; }
+                border-radius: 20px; border-width: 1px; border-color: root.accent; background: @linear-gradient(125deg, #35302b, #191818 75%);
+                VerticalLayout { padding: 30px; spacing: 13px;
+                    Image { source: @image-url("icon.png"); height: 76px; image-fit: contain; }
+                    Text { text: "Bem-vindo ao Mito Games Clip."; color: #fff5ea; font-size: 30px; font-weight: 800; horizontal-alignment: center; }
+                    Text { text: "UNIVERSAL EDITION  /  5.0"; color: root.accent; font-size: 14px; font-weight: 700; horizontal-alignment: center; }
+                    Text { text: "Uma nova experiência para sua coleção de mídia.\nInterface Slint, motor Rust e instalação leve."; color: #c6bdb5; horizontal-alignment: center; wrap: word-wrap; }
+                    Rectangle { vertical-stretch: 1; }
+                    Action { label: "ENTRAR NO ESTÚDIO  →"; active: true; highlight: root.accent; motion: root.motion; clicked => { root.action("dismiss", ""); } }
+                }
+            }
+        }
+    }
+}

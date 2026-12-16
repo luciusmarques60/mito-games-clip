@@ -1,0 +1,100 @@
+import { ComboBox, ScrollView, AboutSlint } from "std-widgets.slint";
+export struct Item { title: string, path: string, preview: image, audio: bool }
+component Tap inherits Rectangle {
+    in property <string> label;
+    in property <color> fill: #342b25;
+    in property <color> ink: #fff4e8;
+    callback clicked();
+    min-height: 46px; border-radius: 10px;
+    background: area.pressed ? fill.brighter(0.2) : fill;
+    animate background { duration: 130ms; }
+    Text { text: root.label; color: root.ink; font-size: 14px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+    area := TouchArea { clicked => { root.clicked(); } }
+}
+export component Mobile inherits Window {
+    title: "Mito Games Clip";
+    preferred-width: 390px; preferred-height: 780px;
+    background: #161412; default-font-size: 14px;
+    in-out property <string> link;
+    in-out property <string> status: "Pronto para baixar";
+    in-out property <string> source: "Cole ou compartilhe um link";
+    in-out property <float> progress;
+    in-out property <bool> busy;
+    in-out property <int> kind;
+    in-out property <int> quality;
+    in-out property <int> page;
+    in-out property <[Item]> items;
+    callback action(string,string);
+    VerticalLayout {
+        padding: 16px; spacing: 12px;
+        Text { text: "MITO GAMES"; color: #fff3e7; font-weight: 800; font-size: 26px; }
+        Text { text: "C L I P   /   U N I V E R S A L"; color: #ff922f; font-size: 12px; font-weight: 700; }
+        Rectangle { height: 2px; background: #ff922f; }
+        if root.page == 0 : ScrollView {
+            VerticalLayout { spacing: 14px; padding: 2px;
+                Text { text: "Sua mídia."; color: #fff3e7; font-size: 29px; font-weight: 700; }
+                Text { text: "Baixe vídeos e áudios de fontes compatíveis."; color: #bdb0a5; wrap: word-wrap; }
+                Rectangle { background: #24201d; border-radius: 16px; height: 315px;
+                    VerticalLayout { padding: 14px; spacing: 9px;
+                        Text { text: "01  /  ORIGEM"; color: #ff922f; font-weight: 600; }
+                        Tap { label: root.link == "" ? "Inserir ou colar link" : "Editar link"; clicked => { root.action("edit", ""); } }
+                        Text { text: root.link; color: #e4d5c8; overflow: elide; }
+                        Text { text: root.source; color: #bdb0a5; }
+                        Text { text: "02  /  FORMATO ORIGINAL"; color: #ff922f; font-weight: 600; }
+                        HorizontalLayout { spacing: 8px;
+                            Tap { label: "Vídeo"; fill: root.kind == 0 ? #ff922f : #342b25; ink: root.kind == 0 ? #20150c : #fff4e8; clicked => {root.kind=0;} }
+                            Tap { label: "Áudio"; fill: root.kind == 1 ? #ff922f : #342b25; ink: root.kind == 1 ? #20150c : #fff4e8; clicked => {root.kind=1;} }
+                        }
+                        ComboBox { model: ["Melhor disponível", "Até 1080p", "Até 720p", "Até 480p", "Até 360p"]; current-index <=> root.quality; enabled: root.kind == 0 && !root.busy; }
+                        Tap { label: root.busy ? "Cancelar download" : "BAIXAR MÍDIA"; fill: #ff922f; ink: #20150c; clicked => { root.action(root.busy ? "cancel" : "start", ""); } }
+                    }
+                }
+                Text { text: root.status; color: #f4e4d6; wrap: word-wrap; }
+                Rectangle { height: 8px; background: #3b322c; border-radius: 4px; clip: true;
+                    Rectangle { x:0; y:0; height: parent.height; width: parent.width * root.progress; background: #ff922f; border-radius: 4px; animate width { duration: 180ms; } }
+                }
+                Text { text: "O Android mantém o formato disponível na fonte; conversões e fusão de faixas ficam no desktop."; color: #bdb0a5; wrap: word-wrap; }
+            }
+        }
+        if root.page == 1 : ScrollView {
+            VerticalLayout { spacing: 10px;
+                Text { text: "Minha biblioteca"; color: #fff3e7; font-size: 25px; font-weight: 700; }
+                Text { text: "Prévia, tela cheia e exportação para Downloads."; color: #bdb0a5; wrap: word-wrap; }
+                if root.items.length == 0 : Text { text: "Nenhum arquivo baixado."; color: #bdb0a5; }
+                for item in root.items : Rectangle { height: 170px; background: #24201d; border-radius: 12px;
+                    VerticalLayout { padding: 10px; spacing: 6px;
+                        HorizontalLayout { spacing: 10px;
+                            Rectangle { width: 100px; height: 65px; background: #382a21; border-radius: 6px;
+                                Image { source: item.preview; image-fit: contain; }
+                                if item.audio : Text { text: "♫"; color: #ff922f; font-size: 32px; horizontal-alignment: center; vertical-alignment: center; }
+                            }
+                            Text { text: item.title; color: #fff3e7; wrap: word-wrap; overflow: elide; }
+                        }
+                        HorizontalLayout { spacing: 6px;
+                            Tap { label: "Prévia"; clicked => {root.action("preview",item.path);} }
+                            Tap { label: "Abrir"; clicked => {root.action("play",item.path);} }
+                        }
+                        HorizontalLayout { spacing: 6px;
+                            Tap { label: "Exportar"; clicked => {root.action("export",item.path);} }
+                            Tap { label: "Excluir"; clicked => {root.action("delete",item.path);} }
+                        }
+                    }
+                }
+            }
+        }
+        if root.page == 2 : ScrollView {
+            VerticalLayout { spacing: 15px;
+                Text { text: "Sobre o estúdio"; color: #fff3e7; font-size: 25px; font-weight: 700; }
+                Text { text: "Mito Games Clip 5.0 • Android\nRust + Slint • yt-dlp local\nUse apenas mídias autorizadas.\nSem DRM. Sem servidor externo.\nA extração depende do site e da disponibilidade de formatos."; color: #d5c8bb; wrap: word-wrap; }
+                AboutSlint { }
+                Tap { label: "Colar da área de transferência"; clicked => {root.action("edit", ""); root.page=0;} }
+            }
+        }
+        Rectangle { height: 1px; background: #4a3527; }
+        HorizontalLayout { spacing: 6px;
+            Tap { label: "Início"; fill: root.page==0 ? #9b4e16 : #342b25; clicked => {root.page=0;} }
+            Tap { label: "Biblioteca"; fill: root.page==1 ? #9b4e16 : #342b25; clicked => {root.page=1; root.action("refresh", "");} }
+            Tap { label: "Sobre"; fill: root.page==2 ? #9b4e16 : #342b25; clicked => {root.page=2;} }
+        }
+    }
+}
