@@ -27,9 +27,9 @@ sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
 echo 'Leia e aceite as licencas do SDK Android para continuar.'
 if [[ ${CI:-} == true ]]; then set +o pipefail; yes | "$sdk" --licenses >/dev/null; set -o pipefail; else "$sdk" --licenses; fi
 "$sdk" 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018' 'platform-tools'
-if ! command -v cargo-ndk >/dev/null; then cargo +stable install cargo-ndk --locked; fi
+if ! command -v cargo-ndk >/dev/null; then cargo +stable install cargo-ndk --version 4.1.2 --locked; fi
 mkdir -p app/src/main/jniLibs
-(cd native; cargo +stable ndk -t arm64-v8a -p 29 -o ../app/src/main/jniLibs build --release)
+(cd native; cargo +stable ndk -t arm64-v8a --platform 29 -o ../app/src/main/jniLibs build --release)
 cache="$HOME/.cache/mito-clip"
 if [[ ! -x "$cache/gradle-8.9/bin/gradle" ]]; then curl -fL --retry 3 https://services.gradle.org/distributions/gradle-8.9-bin.zip -o "$cache/gradle.zip"; unzip -q "$cache/gradle.zip" -d "$cache"; rm "$cache/gradle.zip"; fi
 # Preserve signing key across builds; never include it in the release ZIP.
