@@ -1,9 +1,198 @@
-- name: Configurar Java 17
-  uses: actions/setup-java@v6
-  with:
-    distribution: 'temurin'
-    java-version: '17'
-    - name: Verificar ambiente Java
-  run: |
-    java -version
-    echo "$JAVA_HOME"
+name: Compilar Mito Games Clip
+run-name: Mito Games Clip - ${{ inputs.platform }} - ${{ github.run_number }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Plataforma
+        type: choice
+        required: true
+        default: todas
+        options:
+          - todas
+          - windows
+          - linux
+          - android
+      draft_release:
+        description: Criar Release em rascunho (requer chave permanente para Android)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mito-build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    if: inputs.platform == 'todas' || inputs.platform == 'windows'
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Compilar e testar Rust
+        shell: powershell
+        env:
+          RUSTFLAGS: '-C target-feature=+crt-static'
+        run: |
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Build.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verificar Inno Setup
+        shell: powershell
+        run: |
+          $p = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $p) -and !(Get-Command ISCC.exe -ErrorAction SilentlyContinue)) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - name: Gerar instalador leve e ZIP portatil
+        shell: powershell
+        run: |
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Package-Online.ps1 -UseExistingExe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem release | Select-Object Name, Length
+      - uses: actions/upload-artifact@v6
+        with:
+          name: MitoGamesClip-Windows-x64
+          path: |
+            release/MitoGamesClip_Setup_Online.exe
+            release/MitoGamesClip_Setup_Online.exe.sha256
+            release/MitoGamesClip_Portable_Online.zip
+            release/MitoGamesClip_Portable_Online.zip.sha256
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  linux:
+    if: inputs.platform == 'todas' || inputs.platform == 'linux'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Preparar Linux
+        run: bash linux/prepare.sh
+      - name: Testar multimedia
+        run: python3 scripts/test_media.py
+      - name: Compilar, testar e gerar pacotes
+        run: bash linux/build.sh --appimage
+      - name: Conferir hashes
+        run: cd release && sha256sum -c linux.sha256
+      - uses: actions/upload-artifact@v6
+        with:
+          name: MitoGamesClip-Linux-x64
+          path: |
+            release/MitoGamesClip-x86_64.AppImage
+            release/MitoGamesClip-amd64.deb
+            release/MitoGamesClip-linux-x86_64.tar.gz
+            release/linux.sha256
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  android:
+    if: inputs.platform == 'todas' || inputs.platform == 'android'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Configurar Java 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Testar adaptador Android
+        run: python android/test_engine.py
+      - name: Preparar assinatura
+        env:
+          KEY_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KEY_PASS: ${{ secrets.ANDROID_STOREPASS }}
+          WANT_RELEASE: ${{ inputs.draft_release }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -n "$KEY_B64" && -n "$KEY_PASS" ]]; then
+            umask 077
+            printf '%s' "$KEY_B64" | base64 --decode > "$RUNNER_TEMP/mito-signing.p12"
+            echo "MITO_KEYSTORE=$RUNNER_TEMP/mito-signing.p12" >> "$GITHUB_ENV"
+            echo "MITO_STOREPASS=$KEY_PASS" >> "$GITHUB_ENV"
+          elif [[ -n "$KEY_B64" || -n "$KEY_PASS" || "$WANT_RELEASE" == true ]]; then
+            echo '::error::Configure ANDROID_KEYSTORE_B64 e ANDROID_STOREPASS para assinatura permanente.'
+            exit 1
+          else
+            echo '::warning::APK de teste: chave temporaria; nao atualiza APKs assinados por outra chave.'
+            echo '### Android: APK de teste com chave temporaria' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Verificar ambiente Java
+        shell: bash
+        run: |
+          set -euo pipefail
+          java -version
+          echo "JAVA_HOME=$JAVA_HOME"
+          "$JAVA_HOME/bin/java" -version
+          version="$("$JAVA_HOME/bin/java" -XshowSettings:properties -version 2>&1 | sed -n 's/^[[:space:]]*java.specification.version = //p')"
+          if [[ "$version" != '17' ]]; then
+            echo "::error::O build Android requer Java 17; encontrado: $version"
+            exit 1
+          fi
+      - name: Compilar e assinar APK
+        run: |
+          export MITO_BUILD_PYTHON="$(command -v python)"
+          bash android/build.sh
+      - name: Conferir hash
+        run: cd release && sha256sum -c android.sha256
+      - uses: actions/upload-artifact@v6
+        with:
+          name: MitoGamesClip-Android-arm64
+          path: |
+            release/MitoGamesClip-Android-arm64.apk
+            release/android.sha256
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Limpar chave temporaria do runner
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/mito-signing.p12" "$HOME/.mito-clip/signing.p12" "$HOME/.mito-clip/signing.pass"
+
+  release:
+    needs: [windows, linux, android]
+    if: >-
+      ${{ always() && !cancelled() && inputs.draft_release &&
+          (needs.windows.result == 'success' || needs.windows.result == 'skipped') &&
+          (needs.linux.result == 'success' || needs.linux.result == 'skipped') &&
+          (needs.android.result == 'success' || needs.android.result == 'skipped') }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: MitoGamesClip-*
+          path: packages
+          merge-multiple: true
+      - name: Criar rascunho para revisao manual
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          COMMIT: ${{ github.sha }}
+          TAG: build-${{ github.run_id }}-${{ github.run_attempt }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(packages/*)
+          [[ ${#files[@]} -gt 0 ]]
+          gh release create "$TAG" "${files[@]}" --repo "$GH_REPO" --target "$COMMIT" --draft --title "Mito Games Clip 5.0 - $TAG" --notes 'Build automatizado. Teste os arquivos antes de publicar. Windows sem assinatura digital; dependencias de desktop separadas.'
