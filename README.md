@@ -1,8 +1,4 @@
-# Compilação na nuvem (recomendada)
 
-Use `Publicar-No-GitHub.bat` e siga [GITHUB-ACTIONS.md](GITHUB-ACTIONS.md). Não precisa de WSL ou SDK no PC. O fluxo manual gera os pacotes Windows, Linux e Android.
-
----
 
 # Mito Games Clip 5.0 — Universal Edition
 
